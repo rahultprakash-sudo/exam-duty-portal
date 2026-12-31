@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>College Exam Duty Allocation System — Admin Portal</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f8fafc; color: #0f172a; }
+        .tab-panel { animation: fadeSlide 0.2s ease-out; }
+        @keyframes fadeSlide {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        /* Print styles */
+        @media print {
+            .no-print { display: none !important; }
+            body { background: #ffffff !important; margin: 0; padding: 0; }
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 12px;
+                background: #ffffff !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            .print-sheet { page-break-after: always; }
+            .print-sheet:last-child { page-break-after: auto; }
+            table { border-collapse: collapse !important; width: 100% !important; }
+            th, td { border: 1px solid #cbd5e1 !important; padding: 6px 8px !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Stack -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none no-print"></div>
+
+    <!-- Custom Confirm Modal -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Confirm Action</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-slate-600 mb-6">Are you sure?</p>
+            <div class="flex justify-end gap-2.5">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Room Modal -->
+    <div id="edit-room-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900">Edit Exam Room</h3>
+                <button onclick="closeEditRoomModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="saveEditedRoom(event)" class="space-y-4">
+                <input type="hidden" id="edit-room-id">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Room Number / Name *</label>
+                    <input type="text" id="edit-room-number" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Building / Block / Floor</label>
+                        <input type="text" id="edit-room-block" placeholder="e.g. Block A, 2nd Fl" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Capacity</label>
+                        <input type="number" id="edit-room-capacity" min="1" placeholder="e.g. 30" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Status</label>
+                    <select id="edit-room-status" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="Active">Active (Available for Duties)</option>
+                        <option value="Maintenance">Maintenance (Hidden from Generator)</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2.5 pt-2">
+                    <button type="button" onclick="closeEditRoomModal()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Quick Add Room Modal (Accessible from Duty Generator) -->
+    <div id="quick-room-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900">Quick Add Exam Room</h3>
+                <button onclick="closeQuickRoomModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="submitQuickRoom(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Room Number / Name *</label>
+                    <input type="text" id="quick-room-number" required placeholder="e.g. 204, Lab-B, Hall-A" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Block / Floor</label>
+                        <input type="text" id="quick-room-block" placeholder="e.g. Block B" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Capacity</label>
+                        <input type="number" id="quick-room-capacity" min="1" placeholder="e.g. 40" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2.5 pt-2">
+                    <button type="button" onclick="closeQuickRoomModal()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition">Add & Select</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Teacher Modal -->
+    <div id="edit-teacher-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900">Edit Teacher</h3>
+                <button onclick="closeEditTeacherModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="saveEditedTeacher(event)" class="space-y-4">
+                <input type="hidden" id="edit-teacher-id">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Teacher Name *</label>
+                    <input type="text" id="edit-teacher-name" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Department</label>
+                    <input type="text" id="edit-teacher-dept" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Email / Phone (Optional)</label>
+                    <input type="text" id="edit-teacher-contact" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Status</label>
+                    <select id="edit-teacher-status" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="Active">Active (Eligible for Duties)</option>
+                        <option value="Inactive">Inactive (On Leave / Exempt)</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2.5 pt-2">
+                    <button type="button" onclick="closeEditTeacherModal()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Top Header & Navigation -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-indigo-600 text-white rounded-xl flex items-center justify-center shadow-sm">
+                        <i class="fa-solid fa-building-columns text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">ExamDuty Pro</h1>
+                        <p class="text-[11px] text-slate-500 hidden sm:block">College Exam Duty Allocation & Admin Portal</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="exportDataJSON()" class="text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg transition flex items-center gap-1.5" title="Export Backup JSON">
+                        <i class="fa-solid fa-download"></i><span class="hidden md:inline">Backup JSON</span>
+                    </button>
+                    <label class="text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer" title="Import Backup JSON">
+                        <i class="fa-solid fa-upload"></i><span class="hidden md:inline">Restore JSON</span>
+                        <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importDataJSON(event)">
+                    </label>
+                    <button onclick="promptResetDemo()" class="text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-3 py-2 rounded-lg transition flex items-center gap-1.5" title="Reset Demo Data">
+                        <i class="fa-solid fa-rotate"></i><span class="hidden sm:inline">Reset Demo</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex space-x-1 overflow-x-auto border-t border-slate-100 -mb-px">
+                <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="nav-tab whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-medium flex items-center gap-2 transition">
+                    <i class="fa-solid fa-chart-pie"></i> Dashboard & Fairness
+                </button>
+                <button onclick="switchTab('generator')" id="tab-btn-generator" class="nav-tab whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-medium flex items-center gap-2 transition">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Daily Duty Generator
+                </button>
+                <button onclick="switchTab('teachers')" id="tab-btn-teachers" class="nav-tab whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-medium flex items-center gap-2 transition">
+                    <i class="fa-solid fa-chalkboard-user"></i> Teachers (Admin) <span id="badge-teachers" class="bg-slate-100 text-slate-600 text-[11px] px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('rooms')" id="tab-btn-rooms" class="nav-tab whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-medium flex items-center gap-2 transition">
+                    <i class="fa-solid fa-door-open"></i> Rooms (Admin) <span id="badge-rooms" class="bg-slate-100 text-slate-600 text-[11px] px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('history')" id="tab-btn-history" class="nav-tab whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-medium flex items-center gap-2 transition">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Duty History & Export
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- TAB 1: DASHBOARD & FAIRNESS -->
+        <section id="tab-dashboard" class="tab-panel space-y-6">
+            <!-- Summary KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Teachers</p>
+                        <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm"><i class="fa-solid fa-users"></i></span>
+                    </div>
+                    <p id="kpi-active-teachers" class="text-3xl font-bold text-slate-900 mt-2">0</p>
+                    <p id="kpi-total-teachers-sub" class="text-xs text-slate-400 mt-1">0 total registered</p>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Rooms</p>
+                        <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm"><i class="fa-solid fa-door-open"></i></span>
+                    </div>
+                    <p id="kpi-active-rooms" class="text-3xl font-bold text-slate-900 mt-2">0</p>
+                    <p id="kpi-total-rooms-sub" class="text-xs text-slate-400 mt-1">0 total registered</p>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Exam Sessions</p>
+                        <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-sm"><i class="fa-solid fa-calendar-check"></i></span>
+                    </div>
+                    <p id="kpi-total-sessions" class="text-3xl font-bold text-slate-900 mt-2">0</p>
+                    <p id="kpi-total-assignments-sub" class="text-xs text-slate-400 mt-1">0 total duties assigned</p>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Fairness Gap</p>
+                        <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center text-sm"><i class="fa-solid fa-scale-balanced"></i></span>
+                    </div>
+                    <p id="kpi-fairness-gap" class="text-3xl font-bold text-slate-900 mt-2">0</p>
+                    <p id="kpi-minmax-sub" class="text-xs text-slate-400 mt-1">Max: 0 | Min: 0</p>
+                </div>
+            </div>
+
+            <!-- Fairness Progress Chart -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Teacher Duty Fairness Distribution</h2>
+                        <p class="text-xs text-slate-500">Comparing each teacher's cumulative FN + AN duties against the average (<span id="fairness-avg-label" class="font-semibold text-indigo-600">0.0</span>).</p>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Balanced</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Above Avg</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span> Below Avg</span>
+                    </div>
+                </div>
+                <div id="fairness-bars-container" class="space-y-3">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: DAILY DUTY GENERATOR -->
+        <section id="tab-generator" class="tab-panel hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Generator Config -->
+                <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 h-fit">
+                    <h2 class="text-lg font-bold text-slate-900 mb-1">Configure Exam Session</h2>
+                    <p class="text-xs text-slate-500 mb-5">Only <strong>Active</strong> rooms and <strong>Active</strong> teachers are included.</p>
+
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Exam Date</label>
+                                <input type="date" id="gen-date" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Teachers / Room</label>
+                                <select id="gen-teachers-per-room" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                                    <option value="1" selected>1 Teacher / Room</option>
+                                    <option value="2">2 Teachers / Room</option>
+                                    <option value="3">3 Teachers / Room</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1.5">Session</label>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="gen-session" value="FN" class="peer sr-only" checked>
+                                    <div class="text-center py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-700 peer-checked:bg-amber-50 peer-checked:border-amber-500 peer-checked:text-amber-800 transition">
+                                        <i class="fa-regular fa-sun mr-1.5"></i> Forenoon (FN)
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="gen-session" value="AN" class="peer sr-only">
+                                    <div class="text-center py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-700 peer-checked:bg-indigo-50 peer-checked:border-indigo-500 peer-checked:text-indigo-800 transition">
+                                        <i class="fa-regular fa-moon mr-1.5"></i> Afternoon (AN)
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <label class="flex items-center gap-2.5 text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="gen-avoid-same-day" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+                            <span>Avoid assigning same teacher to both FN & AN on the same day (if enough teachers exist)</span>
+                        </label>
+
+                        <!-- Active Rooms Selector -->
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="text-sm font-medium text-slate-700">Select Active Rooms</label>
+                                <div class="flex items-center gap-2 text-xs">
+                                    <button type="button" onclick="openQuickRoomModal()" class="text-emerald-600 hover:underline font-semibold"><i class="fa-solid fa-plus mr-0.5"></i>Add Room</button>
+                                    <span class="text-slate-300">|</span>
+                                    <button type="button" onclick="toggleGenRooms(true)" class="text-indigo-600 hover:underline font-medium">All</button>
+                                    <span class="text-slate-300">|</span>
+                                    <button type="button" onclick="toggleGenRooms(false)" class="text-slate-500 hover:underline font-medium">None</button>
+                                </div>
+                            </div>
+                            <div id="gen-rooms-container" class="max-h-56 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2 p-2 bg-slate-50 rounded-xl border border-slate-200">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+
+                        <button onclick="generateDuties()" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Assign Duties
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Preview Area -->
+                <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">Generated Assignment Preview</h2>
+                            <p id="preview-subtitle" class="text-xs text-slate-500">Click "Auto-Assign Duties" to generate a fair allocation.</p>
+                        </div>
+                        <button id="btn-save-draft" onclick="saveDraftDuties()" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 whitespace-nowrap">
+                            <i class="fa-solid fa-floppy-disk"></i> Save / Confirm Duties
+                        </button>
+                    </div>
+
+                    <div id="preview-warning" class="hidden mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2">
+                        <i class="fa-solid fa-circle-info mt-0.5"></i>
+                        <span id="preview-warning-text"></span>
+                    </div>
+
+                    <div id="preview-empty" class="flex-1 flex flex-col items-center justify-center py-14 text-center text-slate-400">
+                        <div class="w-14 h-14 rounded-full bg-slate-50 flex items-center justify-center mb-3">
+                            <i class="fa-solid fa-clipboard-list text-2xl text-slate-300"></i>
+                        </div>
+                        <p class="text-sm font-medium text-slate-600">No assignment generated yet</p>
+                        <p class="text-xs text-slate-400 mt-1 max-w-xs">The algorithm prioritizes teachers with the fewest historical duties and breaks ties fairly.</p>
+                    </div>
+
+                    <div id="preview-table-wrapper" class="hidden overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-y border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                    <th class="py-2.5 px-4">Room</th>
+                                    <th class="py-2.5 px-4">Slot</th>
+                                    <th class="py-2.5 px-4">Assigned Teacher (Manual Swap)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="preview-table-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: TEACHERS (ADMIN) -->
+        <section id="tab-teachers" class="tab-panel hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Add & Bulk Add Teacher Forms -->
+                <div class="lg:col-span-4 space-y-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                        <h2 class="text-base font-bold text-slate-900 mb-1">Add Single Teacher</h2>
+                        <p class="text-xs text-slate-500 mb-4">Register a faculty member for exam invigilation.</p>
+                        <form onsubmit="addTeacher(event)" class="space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Full Name *</label>
+                                <input type="text" id="t-name" required placeholder="e.g. Dr. Arun Kumar" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Department</label>
+                                <input type="text" id="t-dept" placeholder="e.g. Computer Science" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Email / Phone (Optional)</label>
+                                <input type="text" id="t-contact" placeholder="e.g. arun@college.edu" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Status</label>
+                                <select id="t-status" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                                    <option value="Active">Active</option>
+                                    <option value="Inactive">Inactive</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition">
+                                <i class="fa-solid fa-plus mr-1.5"></i> Add Teacher
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                        <h2 class="text-base font-bold text-slate-900 mb-1">Bulk Add Teachers</h2>
+                        <p class="text-xs text-slate-500 mb-3">Paste comma-separated or newline-separated teacher names.</p>
+                        <textarea id="t-bulk" rows="3" placeholder="Dr. John Doe, Prof. Jane Smith&#10;Dr. Ravi Menon" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none mb-3"></textarea>
+                        <button onclick="bulkAddTeachers()" class="w-full py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-xl transition">
+                            <i class="fa-solid fa-file-import mr-1.5"></i> Add Bulk Teachers
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Teachers Table -->
+                <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <h2 class="text-lg font-bold text-slate-900">Teachers Directory</h2>
+                        <div class="relative w-full sm:w-64">
+                            <i class="fa-solid fa-search absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                            <input type="text" id="search-teachers" oninput="renderTeachers()" placeholder="Search name or dept..." class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-y border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                    <th class="py-3 px-4">Teacher</th>
+                                    <th class="py-3 px-3 text-center">Status</th>
+                                    <th class="py-3 px-2 text-center">FN</th>
+                                    <th class="py-3 px-2 text-center">AN</th>
+                                    <th class="py-3 px-2 text-center">Total</th>
+                                    <th class="py-3 px-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="teachers-tbody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: ROOMS (ADMIN) -->
+        <section id="tab-rooms" class="tab-panel hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Add & Bulk Add Room Forms -->
+                <div class="lg:col-span-4 space-y-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                        <h2 class="text-base font-bold text-slate-900 mb-1">Add New Exam Room</h2>
+                        <p class="text-xs text-slate-500 mb-4">Only <strong>Active</strong> rooms appear in the Duty Generator.</p>
+                        <form onsubmit="addRoom(event)" class="space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Room Number / Name *</label>
+                                <input type="text" id="r-number" required placeholder="e.g. 101, Lab-A, Hall-B" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Block / Floor</label>
+                                    <input type="text" id="r-block" placeholder="e.g. Block A" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Capacity</label>
+                                    <input type="number" id="r-capacity" min="1" placeholder="e.g. 30" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Status</label>
+                                <select id="r-status" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                                    <option value="Active">Active</option>
+                                    <option value="Maintenance">Maintenance</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition">
+                                <i class="fa-solid fa-plus mr-1.5"></i> Add Exam Room
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                        <h2 class="text-base font-bold text-slate-900 mb-1">Bulk Add Rooms</h2>
+                        <p class="text-xs text-slate-500 mb-3">Paste comma-separated or newline-separated room numbers.</p>
+                        <textarea id="r-bulk" rows="3" placeholder="101, 102, 103&#10;Lab-A&#10;Hall-B" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none mb-3"></textarea>
+                        <button onclick="bulkAddRooms()" class="w-full py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-xl transition">
+                            <i class="fa-solid fa-file-import mr-1.5"></i> Add Bulk Rooms
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Rooms Table -->
+                <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <h2 class="text-lg font-bold text-slate-900">Registered Exam Rooms</h2>
+                        <div class="relative w-full sm:w-64">
+                            <i class="fa-solid fa-search absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                            <input type="text" id="search-rooms" oninput="renderRooms()" placeholder="Search room or block..." class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-y border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                    <th class="py-3 px-4">Room Number</th>
+                                    <th class="py-3 px-4">Block / Floor</th>
+                                    <th class="py-3 px-3 text-center">Capacity</th>
+                                    <th class="py-3 px-3 text-center">Status</th>
+                                    <th class="py-3 px-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rooms-tbody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 5: DUTY HISTORY & EXPORT -->
+        <section id="tab-history" class="tab-panel hidden space-y-6">
+            <div id="print-area" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 no-print">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Saved Duty History</h2>
+                        <p class="text-xs text-slate-500">Filter by date or teacher. Deleting a session automatically recalculates duty counts.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="date" id="filter-date" oninput="renderHistory()" class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs outline-none">
+                        <input type="text" id="filter-teacher" oninput="renderHistory()" placeholder="Filter teacher..." class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs outline-none w-36">
+                        <button onclick="clearHistoryFilters()" class="text-xs text-slate-500 hover:text-slate-800 px-2 py-1">Clear</button>
+                        <button onclick="exportHistoryCSV()" class="text-xs font-medium bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-csv"></i> Export CSV
+                        </button>
+                        <button onclick="printDutySheet()" class="text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-print"></i> Print Duty Sheet
+                        </button>
+                    </div>
+                </div>
+
+                <div id="history-container" class="space-y-4">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 no-print">
+        All data is stored locally in your browser (<code>localStorage</code>). Use <strong>Backup JSON</strong> regularly to keep a copy.
+    </footer>
+
+    <script>
+        const STORAGE_KEY = 'exam_duty_admin_portal_v2';
+
+        let appData = {
+            teachers: [], // { id, name, dept, contact, status: 'Active'|'Inactive' }
+            rooms: [],    // { id, number, block, capacity, status: 'Active'|'Maintenance' }
+            history: []   // { id, date, session: 'FN'|'AN', assignments: [{ roomId, roomNumber, slot, teacherId, teacherName }] }
+        };
+
+        let currentDraft = null;
+        let confirmCallback = null;
+
+        // --- INITIALIZATION ---
+        window.onload = function() {
+            loadData();
+            document.getElementById('gen-date').valueAsDate = new Date();
+            switchTab('dashboard');
+            refreshAll();
+        };
+
+        function loadData() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                try {
+                    appData = JSON.parse(raw);
+                    if (!appData.teachers) appData.teachers = [];
+                    if (!appData.rooms) appData.rooms = [];
+                    if (!appData.history) appData.history = [];
+                } catch (e) {
+                    seedDemoData();
+                }
+            } else {
+                seedDemoData();
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            refreshAll();
+        }
+
+        function seedDemoData() {
+            appData = {
+                teachers: [
+                    { id: 't1', name: 'Dr. Arun Kumar', dept: 'Computer Science', contact: 'arun@college.edu', status: 'Active' },
+                    { id: 't2', name: 'Prof. Meera Nair', dept: 'Mathematics', contact: 'meera@college.edu', status: 'Active' },
+                    { id: 't3', name: 'Dr. Rajesh Pillai', dept: 'Physics', contact: 'rajesh@college.edu', status: 'Active' },
+                    { id: 't4', name: 'Prof. Priya Menon', dept: 'Electronics', contact: 'priya@college.edu', status: 'Active' },
+                    { id: 't5', name: 'Dr. Suresh Babu', dept: 'Mechanical', contact: 'suresh@college.edu', status: 'Active' },
+                    { id: 't6', name: 'Prof. Anitha Varma', dept: 'Civil Engg', contact: 'anitha@college.edu', status: 'Active' },
+                    { id: 't7', name: 'Dr. Thomas Joseph', dept: 'Chemistry', contact: 'thomas@college.edu', status: 'Active' },
+                    { id: 't8', name: 'Prof. Divya Krishnan', dept: 'English', contact: 'divya@college.edu', status: 'Active' },
+                    { id: 't9', name: 'Prof. Vikram Das', dept: 'Commerce', contact: 'vikram@college.edu', status: 'Inactive' }
+                ],
+                rooms: [
+                    { id: 'r1', number: '101', block: 'Block A, 1st Fl', capacity: 30, status: 'Active' },
+                    { id: 'r2', number: '102', block: 'Block A, 1st Fl', capacity: 30, status: 'Active' },
+                    { id: 'r3', number: '201', block: 'Block B, 2nd Fl', capacity: 40, status: 'Active' },
+                    { id: 'r4', number: 'Lab-A', block: 'CS Block', capacity: 35, status: 'Active' },
+                    { id: 'r5', number: 'Hall-B', block: 'Main Auditorium', capacity: 60, status: 'Active' },
+                    { id: 'r6', number: '305', block: 'Block C, 3rd Fl', capacity: 30, status: 'Maintenance' }
+                ],
+                history: []
+            };
+            saveData();
+        }
+
+        function uid(prefix) {
+            return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        }
+
+        function formatDate(d) {
+            return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+        }
+
+        // --- TAB NAVIGATION ---
+        function switchTab(name) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById('tab-' + name).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.classList.remove('border-indigo-600', 'text-indigo-600');
+                btn.classList.add('border-transparent', 'text-slate-500', 'hover:text-slate-700');
+            });
+            const active = document.getElementById('tab-btn-' + name);
+            active.classList.add('border-indigo-600', 'text-indigo-600');
+            active.classList.remove('border-transparent', 'text-slate-500', 'hover:text-slate-700');
+        }
+
+        // --- STATS CALCULATION ---
+        function computeTeacherStats() {
+            const stats = {};
+            appData.teachers.forEach(t => {
+                stats[t.id] = { id: t.id, name: t.name, dept: t.dept, status: t.status, fn: 0, an: 0, total: 0 };
+            });
+            appData.history.forEach(h => {
+                h.assignments.forEach(a => {
+                    if (stats[a.teacherId]) {
+                        if (h.session === 'FN') stats[a.teacherId].fn++;
+                        if (h.session === 'AN') stats[a.teacherId].an++;
+                        stats[a.teacherId].total++;
+                    }
+                });
+            });
+            return stats;
+        }
+
+        function refreshAll() {
+            const stats = computeTeacherStats();
+            const activeTeachers = appData.teachers.filter(t => t.status === 'Active');
+            const activeRooms = appData.rooms.filter(r => r.status === 'Active');
+
+            document.getElementById('badge-teachers').innerText = appData.teachers.length;
+            document.getElementById('badge-rooms').innerText = appData.rooms.length;
+
+            const totalAssignments = appData.history.reduce((acc, h) => acc + h.assignments.length, 0);
+            const activeCounts = activeTeachers.map(t => stats[t.id]?.total || 0);
+            const maxDuty = activeCounts.length ? Math.max(...activeCounts) : 0;
+            const minDuty = activeCounts.length ? Math.min(...activeCounts) : 0;
+            const avgDuty = activeTeachers.length ? (activeCounts.reduce((a, b) => a + b, 0) / activeTeachers.length) : 0;
+
+            document.getElementById('kpi-active-teachers').innerText = activeTeachers.length;
+            document.getElementById('kpi-total-teachers-sub').innerText = `${appData.teachers.length} total registered`;
+            document.getElementById('kpi-active-rooms').innerText = activeRooms.length;
+            document.getElementById('kpi-total-rooms-sub').innerText = `${appData.rooms.length} total registered`;
+            document.getElementById('kpi-total-sessions').innerText = appData.history.length;
+            document.getElementById('kpi-total-assignments-sub').innerText = `${totalAssignments} total duties assigned`;
+            document.getElementById('kpi-fairness-gap').innerText = (maxDuty - minDuty);
+            document.getElementById('kpi-minmax-sub').innerText = `Max: ${maxDuty} | Min: ${minDuty}`;
+
+            renderFairnessBars(stats, avgDuty);
+            renderTeachers(stats);
+            renderRooms();
+            renderGeneratorRooms();
+            renderHistory();
+        }
+
+        // --- TOAST & CONFIRM ---
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const style = type === 'success' ? 'bg-slate-900 text-white' : type === 'error' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white';
+            const icon = type === 'success' ? 'fa-circle-check text-emerald-400' : type === 'error' ? 'fa-circle-xmark' : 'fa-circle-info';
+            el.className = `${style} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium pointer-events-auto transition-all duration-300 translate-y-4 opacity-0`;
+            el.innerHTML = `<i class="fa-solid ${icon}"></i><span>${msg}</span>`;
+            container.appendChild(el);
+            setTimeout(() => el.classList.remove('translate-y-4', 'opacity-0'), 10);
+            setTimeout(() => { el.classList.add('opacity-0'); setTimeout(() => el.remove(), 300); }, 3200);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').innerText = title;
+            document.getElementById('confirm-message').innerText = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirm-ok-btn').onclick = () => {
+                if (confirmCallback) confirmCallback();
+                closeConfirmModal();
+            };
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        function promptResetDemo() {
+            openConfirmModal('Reset Demo Data?', 'This will replace your current rooms, teachers, and duty history with sample demo data.', () => {
+                currentDraft = null;
+                renderDraft();
+                seedDemoData();
+                showToast('Demo data restored.');
+            });
+        }
+
+        // --- DASHBOARD FAIRNESS BARS ---
+        function renderFairnessBars(stats, avgDuty) {
+            const container = document.getElementById('fairness-bars-container');
+            document.getElementById('fairness-avg-label').innerText = avgDuty.toFixed(1);
+            container.innerHTML = '';
+
+            const list = Object.values(stats).filter(s => s.status === 'Active').sort((a, b) => b.total - a.total);
+            if (list.length === 0) {
+                container.innerHTML = `<p class="text-sm text-slate-400 text-center py-6">No active teachers found.</p>`;
+                return;
+            }
+            const maxVal = Math.max(...list.map(i => i.total), avgDuty, 1);
+
+            list.forEach(item => {
+                const pct = Math.round((item.total / maxVal) * 100);
+                let color = 'bg-emerald-500';
+                if (avgDuty > 0) {
+                    if (item.total > avgDuty + 0.8) color = 'bg-amber-500';
+                    else if (item.total < avgDuty - 0.8) color = 'bg-indigo-400';
+                }
+                const row = document.createElement('div');
+                row.className = 'grid grid-cols-12 items-center gap-3 text-sm';
+                row.innerHTML = `
+                    <div class="col-span-5 sm:col-span-4 truncate">
+                        <span class="font-medium text-slate-800">${item.name}</span>
+                        <span class="text-xs text-slate-400 hidden sm:inline"> · ${item.dept || 'General'}</span>
+                    </div>
+                    <div class="col-span-5 sm:col-span-6">
+                        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="${color} h-3 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                    <div class="col-span-2 text-right font-bold text-slate-700 text-xs">
+                        ${item.total} <span class="text-slate-400 font-normal">(${item.fn}F/${item.an}A)</span>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        // --- ADMIN ROOM MANAGEMENT ---
+        function addRoom(e) {
+            e.preventDefault();
+            const number = document.getElementById('r-number').value.trim();
+            const block = document.getElementById('r-block').value.trim();
+            const capacity = document.getElementById('r-capacity').value ? parseInt(document.getElementById('r-capacity').value, 10) : null;
+            const status = document.getElementById('r-status').value;
+            if (!number) return;
+
+            appData.rooms.push({ id: uid('r'), number, block, capacity, status });
+            e.target.reset();
+            saveData();
+            showToast(`Room "${number}" added!`);
+        }
+
+        function bulkAddRooms() {
+            const raw = document.getElementById('r-bulk').value;
+            const items = raw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+            if (items.length === 0) {
+                showToast('Paste at least one room number.', 'warning');
+                return;
+            }
+            items.forEach(num => {
+                appData.rooms.push({ id: uid('r'), number: num, block: '', capacity: null, status: 'Active' });
+            });
+            document.getElementById('r-bulk').value = '';
+            saveData();
+            showToast(`Added ${items.length} room(s)!`);
+        }
+
+        function toggleRoomStatus(id) {
+            const room = appData.rooms.find(r => r.id === id);
+            if (!room) return;
+            room.status = room.status === 'Active' ? 'Maintenance' : 'Active';
+            saveData();
+            showToast(`Room "${room.number}" set to ${room.status}.`);
+        }
+
+        function openEditRoomModal(id) {
+            const room = appData.rooms.find(r => r.id === id);
+            if (!room) return;
+            document.getElementById('edit-room-id').value = room.id;
+            document.getElementById('edit-room-number').value = room.number;
+            document.getElementById('edit-room-block').value = room.block || '';
+            document.getElementById('edit-room-capacity').value = room.capacity || '';
+            document.getElementById('edit-room-status').value = room.status;
+            const modal = document.getElementById('edit-room-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditRoomModal() {
+            const modal = document.getElementById('edit-room-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveEditedRoom(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-room-id').value;
+            const room = appData.rooms.find(r => r.id === id);
+            if (!room) return;
+            room.number = document.getElementById('edit-room-number').value.trim();
+            room.block = document.getElementById('edit-room-block').value.trim();
+            const cap = document.getElementById('edit-room-capacity').value;
+            room.capacity = cap ? parseInt(cap, 10) : null;
+            room.status = document.getElementById('edit-room-status').value;
+            closeEditRoomModal();
+            saveData();
+            showToast(`Room "${room.number}" updated!`);
+        }
+
+        function deleteRoom(id) {
+            const room = appData.rooms.find(r => r.id === id);
+            if (!room) return;
+            openConfirmModal('Delete Room?', `Delete "${room.number}" from the exam rooms list?`, () => {
+                appData.rooms = appData.rooms.filter(r => r.id !== id);
+                saveData();
+                showToast(`Room "${room.number}" deleted.`);
+            });
+        }
+
+        function renderRooms() {
+            const tbody = document.getElementById('rooms-tbody');
+            const query = (document.getElementById('search-rooms').value || '').toLowerCase();
+            tbody.innerHTML = '';
+
+            const filtered = appData.rooms.filter(r =>
+                r.number.toLowerCase().includes(query) || (r.block && r.block.toLowerCase().includes(query))
+            );
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">No rooms found.</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(r => {
+                const isActive = r.status === 'Active';
+                const statusBadge = isActive
+                    ? `<button onclick="toggleRoomStatus('${r.id}')" class="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">Active</button>`
+                    : `<button onclick="toggleRoomStatus('${r.id}')" class="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition">Maintenance</button>`;
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-semibold text-slate-900">
+                        <i class="fa-solid fa-door-open text-slate-400 mr-2 text-xs"></i>${r.number}
+                    </td>
+                    <td class="py-3 px-4 text-slate-600">${r.block || '<span class="text-slate-300">—</span>'}</td>
+                    <td class="py-3 px-3 text-center text-slate-700">${r.capacity || '<span class="text-slate-300">—</span>'}</td>
+                    <td class="py-3 px-3 text-center">${statusBadge}</td>
+                    <td class="py-3 px-4 text-right space-x-1">
+                        <button onclick="openEditRoomModal('${r.id}')" class="text-slate-400 hover:text-indigo-600 p-1.5 rounded-lg hover:bg-indigo-50 transition" title="Edit Room"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button onclick="deleteRoom('${r.id}')" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition" title="Delete Room"><i class="fa-solid fa-trash-can"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Quick Add Room Modal from Generator
+        function openQuickRoomModal() {
+            const modal = document.getElementById('quick-room-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        function closeQuickRoomModal() {
+            const modal = document.getElementById('quick-room-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        function submitQuickRoom(e) {
+            e.preventDefault();
+            const number = document.getElementById('quick-room-number').value.trim();
+            const block = document.getElementById('quick-room-block').value.trim();
+            const capVal = document.getElementById('quick-room-capacity').value;
+            if (!number) return;
+            appData.rooms.push({ id: uid('r'), number, block, capacity: capVal ? parseInt(capVal, 10) : null, status: 'Active' });
+            e.target.reset();
+            closeQuickRoomModal();
+            saveData();
+            showToast(`Room "${number}" added & available!`);
+        }
+
+        // --- ADMIN TEACHER MANAGEMENT ---
+        function addTeacher(e) {
+            e.preventDefault();
+            const name = document.getElementById('t-name').value.trim();
+            const dept = document.getElementById('t-dept').value.trim();
+            const contact = document.getElementById('t-contact').value.trim();
+            const status = document.getElementById('t-status').value;
+            if (!name) return;
+
+            appData.teachers.push({ id: uid('t'), name, dept, contact, status });
+            e.target.reset();
+            saveData();
+            showToast(`${name} added!`);
+        }
+
+        function bulkAddTeachers() {
+            const raw = document.getElementById('t-bulk').value;
+            const items = raw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+            if (items.length === 0) {
+                showToast('Paste at least one teacher name.', 'warning');
+                return;
+            }
+            items.forEach(name => {
+                appData.teachers.push({ id: uid('t'), name, dept: '', contact: '', status: 'Active' });
+            });
+            document.getElementById('t-bulk').value = '';
+            saveData();
+            showToast(`Added ${items.length} teacher(s)!`);
+        }
+
+        function toggleTeacherStatus(id) {
+            const t = appData.teachers.find(x => x.id === id);
+            if (!t) return;
+            t.status = t.status === 'Active' ? 'Inactive' : 'Active';
+            saveData();
+            showToast(`${t.name} set to ${t.status}.`);
+        }
+
+        function openEditTeacherModal(id) {
+            const t = appData.teachers.find(x => x.id === id);
+            if (!t) return;
+            document.getElementById('edit-teacher-id').value = t.id;
+            document.getElementById('edit-teacher-name').value = t.name;
+            document.getElementById('edit-teacher-dept').value = t.dept || '';
+            document.getElementById('edit-teacher-contact').value = t.contact || '';
+            document.getElementById('edit-teacher-status').value = t.status;
+            const modal = document.getElementById('edit-teacher-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        function closeEditTeacherModal() {
+            const modal = document.getElementById('edit-teacher-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        function saveEditedTeacher(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-teacher-id').value;
+            const t = appData.teachers.find(x => x.id === id);
+            if (!t) return;
+            t.name = document.getElementById('edit-teacher-name').value.trim();
+            t.dept = document.getElementById('edit-teacher-dept').value.trim();
+            t.contact = document.getElementById('edit-teacher-contact').value.trim();
+            t.status = document.getElementById('edit-teacher-status').value;
+            closeEditTeacherModal();
+            saveData();
+            showToast(`${t.name} updated!`);
+        }
+
+        function deleteTeacher(id) {
+            const t = appData.teachers.find(x => x.id === id);
+            if (!t) return;
+            openConfirmModal('Delete Teacher?', `Remove "${t.name}" from the teachers list?`, () => {
+                appData.teachers = appData.teachers.filter(x => x.id !== id);
+                saveData();
+                showToast(`${t.name} removed.`);
+            });
+        }
+
+        function renderTeachers(stats = computeTeacherStats()) {
+            const tbody = document.getElementById('teachers-tbody');
+            const query = (document.getElementById('search-teachers').value || '').toLowerCase();
+            tbody.innerHTML = '';
+
+            const filtered = appData.teachers.filter(t =>
+                t.name.toLowerCase().includes(query) || (t.dept && t.dept.toLowerCase().includes(query))
+            );
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No teachers found.</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(t => {
+                const s = stats[t.id] || { fn: 0, an: 0, total: 0 };
+                const statusBadge = t.status === 'Active'
+                    ? `<button onclick="toggleTeacherStatus('${t.id}')" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Active</button>`
+                    : `<button onclick="toggleTeacherStatus('${t.id}')" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-500 border border-slate-200">Inactive</button>`;
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="py-3 px-4">
+                        <div class="font-semibold text-slate-900">${t.name}</div>
+                        <div class="text-xs text-slate-500">${t.dept || 'General'} ${t.contact ? '· ' + t.contact : ''}</div>
+                    </td>
+                    <td class="py-3 px-3 text-center">${statusBadge}</td>
+                    <td class="py-3 px-2 text-center text-amber-700 font-medium">${s.fn}</td>
+                    <td class="py-3 px-2 text-center text-indigo-700 font-medium">${s.an}</td>
+                    <td class="py-3 px-2 text-center font-bold text-slate-900">${s.total}</td>
+                    <td class="py-3 px-4 text-right space-x-1">
+                        <button onclick="openEditTeacherModal('${t.id}')" class="text-slate-400 hover:text-indigo-600 p-1.5 rounded-lg hover:bg-indigo-50 transition"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button onclick="deleteTeacher('${t.id}')" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition"><i class="fa-solid fa-trash-can"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- DUTY GENERATOR ---
+        function renderGeneratorRooms() {
+            const container = document.getElementById('gen-rooms-container');
+            const prevChecked = new Set(Array.from(document.querySelectorAll('.gen-room-cb:checked')).map(cb => cb.value));
+            const firstLoad = container.children.length === 0;
+            container.innerHTML = '';
+
+            const activeRooms = appData.rooms.filter(r => r.status === 'Active');
+            if (activeRooms.length === 0) {
+                container.innerHTML = `<p class="col-span-full text-xs text-slate-400 p-2">No Active rooms. Add one in Rooms (Admin) or click "+ Add Room".</p>`;
+                return;
+            }
+
+            activeRooms.forEach(r => {
+                const checked = firstLoad || prevChecked.has(r.id);
+                const lbl = document.createElement('label');
+                lbl.className = 'cursor-pointer select-none';
+                lbl.innerHTML = `
+                    <input type="checkbox" value="${r.id}" class="gen-room-cb peer sr-only" ${checked ? 'checked' : ''}>
+                    <div class="text-xs font-medium text-center py-2 px-2 rounded-lg border border-slate-200 bg-white text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition truncate" title="${r.block || ''}">
+                        ${r.number}
+                    </div>
+                `;
+                container.appendChild(lbl);
+            });
+        }
+
+        function toggleGenRooms(checked) {
+            document.querySelectorAll('.gen-room-cb').forEach(cb => cb.checked = checked);
+        }
+
+        function generateDuties() {
+            const date = document.getElementById('gen-date').value;
+            const session = document.querySelector('input[name="gen-session"]:checked').value;
+            const perRoom = parseInt(document.getElementById('gen-teachers-per-room').value, 10) || 1;
+            const avoidSameDay = document.getElementById('gen-avoid-same-day').checked;
+            const selectedRoomIds = Array.from(document.querySelectorAll('.gen-room-cb:checked')).map(cb => cb.value);
+
+            if (!date) return showToast('Please select an Exam Date.', 'error');
+            if (selectedRoomIds.length === 0) return showToast('Please select at least one Active room.', 'error');
+
+            const requiredSlots = selectedRoomIds.length * perRoom;
+            const activeTeachers = appData.teachers.filter(t => t.status === 'Active');
+            if (activeTeachers.length < requiredSlots) {
+                return showToast(`Need ${requiredSlots} Active teachers, but only ${activeTeachers.length} available!`, 'error');
+            }
+
+            const stats = computeTeacherStats();
+            const sameDayAssigned = new Set();
+            appData.history.filter(h => h.date === date).forEach(h => {
+                h.assignments.forEach(a => sameDayAssigned.add(a.teacherId));
+            });
+
+            // Build randomized candidate pool sorted by: 1) avoid same-day penalty, 2) lowest historical total duties
+            let pool = activeTeachers.map(t => ({
+                ...t,
+                total: stats[t.id]?.total || 0,
+                sameDayPenalty: (avoidSameDay && sameDayAssigned.has(t.id)) ? 1 : 0,
+                tieBreaker: Math.random()
+            }));
+
+            pool.sort((a, b) => {
+                if (a.sameDayPenalty !== b.sameDayPenalty) return a.sameDayPenalty - b.sameDayPenalty;
+                if (a.total !== b.total) return a.total - b.total;
+                return a.tieBreaker - b.tieBreaker;
+            });
+
+            const assignments = [];
+            let idx = 0;
+            selectedRoomIds.forEach(rid => {
+                const room = appData.rooms.find(r => r.id === rid);
+                if (!room) return;
+                for (let s = 1; s <= perRoom; s++) {
+                    const picked = pool[idx++];
+                    assignments.push({
+                        roomId: room.id,
+                        roomNumber: room.number,
+                        slot: perRoom > 1 ? `Invigilator ${s}` : 'Invigilator',
+                        teacherId: picked.id,
+                        teacherName: picked.name
+                    });
+                }
+            });
+
+            currentDraft = { date, session, assignments };
+            renderDraft();
+            showToast('Fair duty schedule generated!');
+        }
+
+        function renderDraft() {
+            const empty = document.getElementById('preview-empty');
+            const wrapper = document.getElementById('preview-table-wrapper');
+            const tbody = document.getElementById('preview-table-body');
+            const saveBtn = document.getElementById('btn-save-draft');
+            const subtitle = document.getElementById('preview-subtitle');
+            const warning = document.getElementById('preview-warning');
+
+            if (!currentDraft) {
+                empty.classList.remove('hidden');
+                wrapper.classList.add('hidden');
+                saveBtn.classList.add('hidden');
+                warning.classList.add('hidden');
+                subtitle.innerText = 'Click "Auto-Assign Duties" to generate a fair allocation.';
+                return;
+            }
+
+            empty.classList.add('hidden');
+            wrapper.classList.remove('hidden');
+            saveBtn.classList.remove('hidden');
+            subtitle.innerText = `Draft for ${formatDate(currentDraft.date)} · Session: ${currentDraft.session} (${currentDraft.assignments.length} duties)`;
+
+            const existingSession = appData.history.some(h => h.date === currentDraft.date && h.session === currentDraft.session);
+            if (existingSession) {
+                warning.classList.remove('hidden');
+                document.getElementById('preview-warning-text').innerText = `Note: A schedule already exists for ${formatDate(currentDraft.date)} (${currentDraft.session}). Saving will append a new record.`;
+            } else {
+                warning.classList.add('hidden');
+            }
+
+            const stats = computeTeacherStats();
+            const activeTeachers = appData.teachers.filter(t => t.status === 'Active');
+            tbody.innerHTML = '';
+
+            currentDraft.assignments.forEach((a, i) => {
+                const options = activeTeachers.map(t => {
+                    const tot = stats[t.id]?.total || 0;
+                    return `<option value="${t.id}" ${t.id === a.teacherId ? 'selected' : ''}>${t.name} (${tot} prior)</option>`;
+                }).join('');
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-4 font-semibold text-slate-800">${a.roomNumber}</td>
+                    <td class="py-2.5 px-4 text-xs text-slate-500">${a.slot}</td>
+                    <td class="py-2.5 px-4">
+                        <select onchange="swapDraftTeacher(${i}, this.value)" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                            ${options}
+                        </select>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function swapDraftTeacher(index, newTeacherId) {
+            const t = appData.teachers.find(x => x.id === newTeacherId);
+            if (!t || !currentDraft) return;
+            currentDraft.assignments[index].teacherId = t.id;
+            currentDraft.assignments[index].teacherName = t.name;
+
+            const count = currentDraft.assignments.filter(a => a.teacherId === t.id).length;
+            if (count > 1) {
+                showToast(`Warning: ${t.name} is assigned ${count} times in this session.`, 'warning');
+            }
+        }
+
+        function saveDraftDuties() {
+            if (!currentDraft) return;
+            appData.history.push({
+                id: uid('h'),
+                date: currentDraft.date,
+                session: currentDraft.session,
+                assignments: currentDraft.assignments
+            });
+            appData.history.sort((a, b) => new Date(b.date) - new Date(a.date));
+            currentDraft = null;
+            renderDraft();
+            saveData();
+            showToast('Duties saved & teacher counts updated!');
+            switchTab('history');
+        }
+
+        // --- HISTORY & EXPORT ---
+        function clearHistoryFilters() {
+            document.getElementById('filter-date').value = '';
+            document.getElementById('filter-teacher').value = '';
+            renderHistory();
+        }
+
+        function deleteHistorySession(id) {
+            openConfirmModal('Delete Session?', 'Deleting this session will automatically recalculate all teacher duty counts.', () => {
+                appData.history = appData.history.filter(h => h.id !== id);
+                saveData();
+                showToast('Session deleted & counts recalculated.');
+            });
+        }
+
+        // Helper: Group flat room assignments by roomId so ALL teachers in a room are always preserved and shown together
+        function groupAssignmentsByRoom(assignments) {
+            const roomMap = new Map();
+            assignments.forEach(a => {
+                const key = a.roomId || a.roomNumber;
+                if (!roomMap.has(key)) {
+                    roomMap.set(key, {
+                        roomId: a.roomId,
+                        roomNumber: a.roomNumber,
+                        teachers: []
+                    });
+                }
+                const teacherObj = appData.teachers.find(t => t.id === a.teacherId);
+                roomMap.get(key).teachers.push({
+                    teacherId: a.teacherId,
+                    teacherName: a.teacherName,
+                    dept: teacherObj ? (teacherObj.dept || '') : '',
+                    slot: a.slot || 'Invigilator'
+                });
+            });
+            return Array.from(roomMap.values());
+        }
+
+        function printDutySheet() {
+            window.print();
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-container');
+            const fDate = document.getElementById('filter-date').value;
+            const fTeacher = (document.getElementById('filter-teacher').value || '').toLowerCase();
+            container.innerHTML = '';
+
+            const filtered = appData.history.filter(h => {
+                if (fDate && h.date !== fDate) return false;
+                if (fTeacher && !h.assignments.some(a => a.teacherName.toLowerCase().includes(fTeacher))) return false;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="py-12 text-center text-slate-400 border border-dashed border-slate-200 rounded-xl text-sm">No saved duty sessions match your filter.</div>`;
+                return;
+            }
+
+            filtered.forEach(h => {
+                const badge = h.session === 'FN'
+                    ? 'bg-amber-100 text-amber-800 border-amber-200'
+                    : 'bg-indigo-100 text-indigo-800 border-indigo-200';
+
+                // Group ALL teachers assigned to each room so printing & history show every teacher name
+                const groupedRooms = groupAssignmentsByRoom(h.assignments);
+
+                const tableRows = groupedRooms.map(roomGroup => {
+                    const teacherLines = roomGroup.teachers.map((t, idx) => `
+                        <div class="flex items-start justify-between gap-2 ${idx > 0 ? 'mt-1.5 pt-1.5 border-t border-slate-100' : ''}">
+                            <div>
+                                <span class="font-semibold text-slate-900">${idx + 1}. ${t.teacherName}</span>
+                                ${t.dept ? `<span class="text-xs text-slate-500 ml-1">(${t.dept})</span>` : ''}
+                            </div>
+                        </div>
+                    `).join('');
+
+                    const signatureLines = roomGroup.teachers.map((t, idx) => `
+                        <div class="h-6 flex items-end ${idx > 0 ? 'mt-1.5 pt-1.5 border-t border-slate-100' : ''}">
+                            <span class="w-full border-b border-dashed border-slate-300 inline-block"></span>
+                        </div>
+                    `).join('');
+
+                    return `
+                        <tr class="border-t border-slate-200 align-top">
+                            <td class="py-2.5 px-4 font-bold text-slate-800 whitespace-nowrap">${roomGroup.roomNumber}</td>
+                            <td class="py-2.5 px-4 text-sm text-slate-700">${teacherLines}</td>
+                            <td class="py-2.5 px-4 text-xs text-slate-400 w-40">${signatureLines}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                const card = document.createElement('div');
+                card.className = 'print-sheet border border-slate-200 rounded-xl overflow-hidden bg-white';
+                card.innerHTML = `
+                    <div class="bg-slate-50 px-4 py-3 flex items-center justify-between border-b border-slate-200">
+                        <div class="flex items-center gap-2.5">
+                            <span class="font-bold text-sm text-slate-900">${formatDate(h.date)}</span>
+                            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full border ${badge}">${h.session}</span>
+                            <span class="text-xs text-slate-500">(${groupedRooms.length} Rooms · ${h.assignments.length} Teachers)</span>
+                        </div>
+                        <button onclick="deleteHistorySession('${h.id}')" class="text-xs text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg transition font-medium no-print">
+                            <i class="fa-solid fa-trash-can mr-1"></i> Delete
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-white text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                    <th class="py-2 px-4 w-32">Room No.</th>
+                                    <th class="py-2 px-4">Assigned Invigilator(s)</th>
+                                    <th class="py-2 px-4 w-40">Signature</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${tableRows}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // --- IMPORT / EXPORT ---
+        function exportDataJSON() {
+            const url = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(appData, null, 2));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `exam_duty_backup_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            showToast('JSON backup downloaded!');
+        }
+
+        function importDataJSON(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (Array.isArray(parsed.teachers) && Array.isArray(parsed.rooms) && Array.isArray(parsed.history)) {
+                        appData = parsed;
+                        saveData();
+                        showToast('Backup restored successfully!');
+                    } else {
+                        showToast('Invalid JSON format.', 'error');
+                    }
+                } catch {
+                    showToast('Failed to parse JSON file.', 'error');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        }
+
+        function exportHistoryCSV() {
+            const rows = [['Date', 'Session', 'Room', 'Total Invigilators', 'Assigned Teacher(s)', 'Department(s)']];
+            appData.history.forEach(h => {
+                const groupedRooms = groupAssignmentsByRoom(h.assignments);
+                groupedRooms.forEach(rg => {
+                    const names = rg.teachers.map((t, i) => `${i + 1}. ${t.teacherName}`).join(' | ');
+                    const depts = rg.teachers.map(t => t.dept || '-').join(' | ');
+                    rows.push([h.date, h.session, rg.roomNumber, rg.teachers.length, names, depts]);
+                });
+            });
+            const csv = 'data:text/csv;charset=utf-8,' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const a = document.createElement('a');
+            a.href = encodeURI(csv);
+            a.download = 'exam_duty_schedule.csv';
+            a.click();
+            showToast('CSV schedule exported!');
+        }
+    </script>
+</body>
+</html>
